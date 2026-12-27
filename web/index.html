@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feya · 第 5 章 智能体记忆</title>
+<style>
+:root{--blue:#1d4ed8;--blue-soft:#eff6ff;--ink:#1f2329;--muted:#64748b;--line:#e2e8f0;--bg:#f4f7fb;--ok:#0f766e;--warn:#b45309;--bad:#b91c1c}
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1440px;margin:0 auto}
+header{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin-bottom:16px;display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between}
+h1{margin:0;font-size:20px;color:#1e3a8a}
+h2{margin:0 0 12px;font-size:16px;color:#1e3a8a}
+h3{margin:14px 0 6px;font-size:13px;color:var(--muted)}
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;background:var(--blue-soft);color:var(--blue);border:1px solid #bfdbfe}
+.badge.ok{background:#ecfdf5;color:var(--ok);border-color:#a7f3d0}
+.badge.warn{background:#fffbeb;color:var(--warn);border-color:#fde68a}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid>.card{margin-bottom:0}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.card.full{grid-column:1/-1}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+.row>label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);min-width:120px}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 14px;align-items:end}
+.form-grid .full{grid-column:1/-1}
+input,select,textarea,button{font:inherit}
+input[type=text],input[type=number],input[type=date],select,textarea{width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;color:var(--ink)}
+textarea{resize:vertical;min-height:60px}
+button{padding:7px 14px;border:1px solid var(--blue);border-radius:7px;background:var(--blue);color:#fff;cursor:pointer}
+button.secondary{background:#fff;color:var(--blue)}
+button.ghost{background:#f8fafc;color:var(--ink);border-color:#cbd5e1}
+button.danger{background:#fff;color:var(--bad);border-color:#fecaca}
+button:disabled{opacity:.55;cursor:not-allowed}
+.chk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink);white-space:nowrap}
+.chk input{width:auto}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tab{padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:#f8fafc;color:var(--muted);cursor:pointer;font-size:12px}
+.tab.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.chatbox{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:9px;padding:10px;background:#fafcff}
+.msg{margin-bottom:10px;padding:8px 11px;border-radius:8px;background:#fff;border:1px solid var(--line)}
+.msg.user{background:var(--blue-soft);border-color:#bfdbfe}
+.msg .meta{font-size:11px;color:var(--muted);margin-bottom:2px}
+.msg .text{white-space:pre-wrap;word-break:break-word}
+.item{border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-bottom:8px;background:#fcfdff}
+.item .head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.item .quote{font-size:12px;color:var(--muted);margin-top:4px;white-space:pre-wrap}
+.item .value{font-weight:600;margin-top:3px;white-space:pre-wrap}
+pre{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;max-height:300px;font:12px/1.55 Consolas,"Courier New",monospace;white-space:pre-wrap;word-break:break-word;margin:8px 0 0}
+.muted{color:var(--muted);font-size:12px}
+.ok{color:var(--ok)}
+.fail{color:var(--bad)}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.card.full{grid-column:auto}.form-grid{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>Feya · 智能体记忆</h1>
+    <div class="muted">下篇第 5 章复现 · 记忆表示 / 管理 / 优化 · 保存过并不等于本次已经读到</div>
+  </div>
+  <div class="row" style="margin:0">
+    <span class="badge" id="badgeModel">模型检测中</span>
+    <span class="badge ok" id="badgeLocal">本地整理器就绪</span>
+    <span class="badge" id="badgeCount">记忆 0 条</span>
+    <button class="secondary" onclick="seedDemo()">载入构造示例</button>
+    <button class="ghost" onclick="exportData()">导出留痕</button>
+  </div>
+</header>
+
+<div class="grid">
+<section class="card full">
+  <h2>运行配置</h2>
+  <div class="form-grid">
+    <label>会话
+      <select id="sessionSel" onchange="selectSession(this.value)"></select>
+    </label>
+    <label>新会话标题
+      <input type="text" id="newTitle" placeholder="如：读书计划 · 新会话">
+    </label>
+    <label>所属事项范围
+      <input type="text" id="newScope" placeholder="global 或 读书计划">
+    </label>
+    <label>回答输入方式
+      <select id="modeSel">
+        <option value="readback">记忆 + 原文回查（默认）</option>
+        <option value="memory">整理后的记忆</option>
+        <option value="history">完整历史</option>
+      </select>
+    </label>
+    <label>补录事件日期（可选）
+      <input type="date" id="eventDate">
+    </label>
+    <div class="row full" style="margin:0;gap:14px">
+      <label class="chk"><input type="checkbox" id="rememberChk" checked> 回答后整理候选</label>
+      <label class="chk"><input type="checkbox" id="ruleChk" checked> 启用计划语义优化规则</label>
+      <label class="chk"><input type="checkbox" id="autoSaveChk"> 自动保存（跳过确认）</label>
+      <label class="chk"><input type="checkbox" id="useModelChk"> 调用远端模型</label>
+      <button class="secondary" style="margin-left:auto" onclick="newSession()">新建会话</button>
+    </div>
+  </div>
+  <div class="muted" style="margin-top:10px">模型接口地址、模型名与密钥仅由服务端 .env 或本地设置读取；候选默认等待人工确认，模型在回复中说「记住了」不会写入数据库。</div>
+</section>
+
+<section class="card">
+  <h2>对话区 · 先锁定快照再回答</h2>
+  <div class="tabs" id="chatTabs"></div>
+  <div class="chatbox" id="chatBox"><div class="muted">载入构造示例或新建会话后开始对话。</div></div>
+  <div class="row" style="margin-top:10px">
+    <textarea id="chatInput" placeholder="例如：回答尽量简短，先说重点。或：我打算每天读书二十分钟。" style="flex:1"></textarea>
+  </div>
+  <div class="row" style="margin:0">
+    <button onclick="sendChat()">发送并整理候选</button>
+    <button class="secondary" onclick="previewContext()">只预览本轮输入</button>
+    <span class="muted" id="chatHint"></span>
+  </div>
+</section>
+
+<section class="card">
+  <h2>本次记忆 · 实际进入模型的材料</h2>
+  <div id="snapshotInfo" class="muted">尚未生成本轮快照。</div>
+  <h3>入选记忆</h3>
+  <div id="snapshotMemories"></div>
+  <h3>本轮快照（只读）</h3>
+  <pre id="snapshotPre">点击「只预览本轮输入」或发送一条消息后查看。</pre>
+</section>
+
+<section class="card full">
+  <h2>时间记忆 · 生效日期与获知日期</h2>
+  <div class="form-grid">
+    <label>安排标识
+      <input type="text" id="tqKey" value="daily_reading_minutes">
+    </label>
+    <label>所属事项
+      <input type="text" id="tqScope" value="读书计划">
+    </label>
+    <label>所问生效日期
+      <input type="date" id="tqEff" value="2026-06-20">
+    </label>
+    <label>允许使用的信息截止日期
+      <input type="date" id="tqKnown" value="2026-06-20">
+    </label>
+    <div><button onclick="temporalQuery()">双日期查询</button></div>
+  </div>
+  <div id="temporalResult" style="margin-top:12px"></div>
+  <h3>事件时间线（收到顺序 vs 生效顺序）</h3>
+  <div id="temporalTimeline"></div>
+</section>
+
+<section class="card">
+  <h2>记忆抽屉 · 候选确认</h2>
+  <div id="proposalList" class="muted">暂无待确认候选。</div>
+  <h3>当前有效记忆与历史版本</h3>
+  <div id="memoryList"></div>
+</section>
+
+<section class="card">
+  <h2>观察室 · 三种输入方式对照（只读）</h2>
+  <div class="form-grid">
+    <label>对照问题<input type="text" id="compareText" placeholder="如：我计划每天读多久？"></label>
+    <label>必备依据（逗号分隔，可留空）<input type="text" id="compareRequired" placeholder="如：计划,二十分钟"></label>
+    <div><button class="secondary" onclick="compareModes()">比较输入覆盖</button></div>
+  </div>
+  <div id="compareResult" class="muted">比较完整历史、整理记忆与近期消息各自包含的必备依据，不调用模型、不写库。</div>
+</section>
+
+<section class="card full">
+  <h2>实验台 · 5-1 ~ 5-6 本地对照</h2>
+  <div class="tabs" id="expTabs"></div>
+  <div id="expResult" class="muted">点选一项实验查看逐条核验与输入对照。</div>
+</section>
+
+<section class="card full">
+  <h2>运行留痕与产物</h2>
+  <div class="row">
+    <select id="runSel" onchange="showRun(this.value)" style="max-width:360px"></select>
+    <button class="ghost" onclick="loadState()">刷新</button>
+  </div>
+  <pre id="runPre">暂无运行记录。</pre>
+</section>
+</div>
+</div>
+
+<script>
+let STATE={sessions:[],memories:[],proposals:[],runs:[],settings:{},temporal_events:[]};
+let CUR=null, MESSAGES=[], LAST_SNAP=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const jshow=o=>JSON.stringify(o,null,2);
+
+async function api(path,method='GET',body=null){
+  const opt={method,headers:{'Content-Type':'application/json'}};
+  if(body!==null)opt.body=JSON.stringify(body);
+  const r=await fetch(path,opt);const d=await r.json();
+  if(!r.ok)throw new Error(d.error||d.detail||('HTTP '+r.status));
+  return d;
+}
+async function loadState(){
+  try{
+    STATE=await api('/api/state');
+    const st=await api('/api/status');
+    $('badgeModel').textContent=st.settings.model_ready?'模型已就绪':'本地整理器模式';
+    $('badgeModel').className='badge '+(st.settings.model_ready?'ok':'warn');
+    $('badgeCount').textContent='有效记忆 '+st.counts.active_memories+' 条 · 候选 '+st.counts.pending_proposals+' 条';
+    $('useModelChk').checked=!!st.settings.model_ready;
+    $('modeSel').value=st.settings.mode||'readback';
+    $('ruleChk').checked=st.settings.optimization_rule!==false;
+    $('autoSaveChk').checked=!!st.settings.auto_save;
+    renderSessions();renderMemories();renderProposals();renderTimeline();renderRuns();renderExpTabs();
+    if(!CUR && STATE.sessions.length)selectSession(STATE.sessions[0].id);
+  }catch(e){$('chatHint').textContent='读取状态失败：'+e.message;}
+}
+function renderSessions(){
+  $('sessionSel').innerHTML=STATE.sessions.map(s=>`<option value="${esc(s.id)}">${esc(s.title)} [${esc(s.scope)}]</option>`).join('');
+  if(CUR)$('sessionSel').value=CUR;
+  $('chatTabs').innerHTML=STATE.sessions.map(s=>`<span class="tab ${s.id===CUR?'active':''}" onclick="selectSession('${esc(s.id)}')">${esc(s.title)}</span>`).join('');
+}
+async function selectSession(id){
+  CUR=id;renderSessions();
+  const d=await api('/api/sessions/'+id);
+  MESSAGES=d.messages;
+  $('chatBox').innerHTML=MESSAGES.length?MESSAGES.map(m=>`<div class="msg ${m.role==='user'?'user':''}"><div class="meta">${m.role==='user'?'用户':'Feya'} · ${esc((m.event_time||'').slice(0,10))} · ${esc(m.id.slice(0,8))}</div><div class="text">${esc(m.text)}</div></div>`).join(''):'<div class="muted">该会话暂无消息。</div>';
+  $('chatBox').scrollTop=$('chatBox').scrollHeight;
+}
+async function newSession(){
+  const title=$('newTitle').value.trim()||'新的对话',scope=$('newScope').value.trim()||'global';
+  const s=await api('/api/sessions','POST',{title,scope});
+  $('newTitle').value='';$('newScope').value='';
+  await loadState();await selectSession(s.id);
+}
+async function seedDemo(){
+  await api('/api/seed','POST',{});
+  await loadState();
+  const s=STATE.sessions.find(x=>x.title==='读书计划 · 当前安排');
+  if(s)await selectSession(s.id);
+  $('chatHint').textContent='已载入构造示例：3 个会话、当前与历史版本、5 条时间事件。';
+}
+async function sendChat(){
+  if(!CUR){$('chatHint').textContent='请先新建或选择会话。';return;}
+  const text=$('chatInput').value.trim();if(!text){return;}
+  $('chatHint').textContent='处理中…';
+  try{
+    const body={session_id:CUR,text,mode:$('modeSel').value,remember:$('rememberChk').checked,
+      optimization_rule:$('ruleChk').checked,use_model:$('useModelChk').checked,
+      event_date:$('eventDate').value||null};
+    const out=await api('/api/chat','POST',body);
+    $('chatInput').value='';
+    LAST_SNAP=out.snapshot;
+    await selectSession(CUR);
+    showSnapshot(out.snapshot,out.answer?out.answer.memories:[]);
+    const info=out.answer?('回复 '+out.answer.text.length+' 字 · 本轮记忆 '+out.snapshot.memories.length+' 条 · 原文回读 '+(out.answer.reads||[]).length+' 次'):'';
+    const cand=out.memory_update?(' · 候选 '+out.memory_update.proposals.length+' 条'):'';
+    $('chatHint').textContent=info+cand+(!out.usage?'':' · 调用 '+out.usage.calls+' 次');
+    await loadState();
+  }catch(e){$('chatHint').textContent='运行失败：'+e.message;}
+}
+async function previewContext(){
+  if(!CUR){$('chatHint').textContent='请先选择会话。';return;}
+  const d=await api('/api/context/preview','POST',{session_id:CUR,text:$('chatInput').value||''});
+  LAST_SNAP=d;showSnapshot(d,d.memories);
+  $('chatHint').textContent='仅组装输入，未调用模型。';
+}
+function showSnapshot(snap,mems){
+  $('snapshotInfo').innerHTML=`范围 <b>${esc(snap.scope)}</b> · 完整历史 ${snap.history.length} 条 · 入选记忆 ${snap.memories.length} 条 · 摘要 ${esc((snap.sha256||'').slice(0,12))}`;
+  const list=mems&&mems.length?mems:snap.memories;
+  $('snapshotMemories').innerHTML=list.length?list.map(m=>`<div class="item"><div class="head"><span class="badge">${esc(m.kind||'temporal')}</span><span class="muted">${esc(m.scope)} · ${esc(m.key||'')}</span></div><div class="value">${esc(m.value||'')}</div><div class="quote">原话：${esc(m.quote||'')} ${m.source_id?'· 来源 '+esc(m.source_id.slice(0,8)):''}</div></div>`).join(''):'<div class="muted">本轮无入选记忆。</div>';
+  $('snapshotPre').textContent=jshow({scope:snap.scope,temporal_query:snap.temporal_query,memories:snap.memories,history_count:snap.history.length,sha256:snap.sha256});
+}
+function renderProposals(){
+  const ps=STATE.proposals;
+  $('proposalList').innerHTML=ps.length?ps.map(p=>{const d=p.data;return `<div class="item"><div class="head"><span class="badge">${esc(d.kind)}</span><b>${esc(d.title||d.key)}</b></div><div class="value">${esc(d.value)}</div><div class="quote">用户原话：${esc(d.quote)}</div><div class="quote">范围：${esc(d.scope)} · key：${esc(d.key)}</div><div class="row" style="margin:8px 0 0"><button onclick="decide('${esc(p.id)}',true)">保留</button><button class="danger" onclick="decide('${esc(p.id)}',false)">不保存</button></div></div>`}).join(''):'<div class="muted">暂无待确认候选。</div>';
+}
+async function decide(id,accept){await api('/api/proposals/'+id,'POST',{accept});await loadState();}
+function renderMemories(){
+  const ms=STATE.memories;
+  $('memoryList').innerHTML=ms.length?('<table><tr><th>状态</th><th>范围 / key</th><th>内容</th><th>原话与操作</th></tr>'+ms.map(m=>`<tr><td><span class="badge ${m.status==='active'?'ok':''}">${esc(m.status)}</span></td><td>${esc(m.scope)}<br><span class="muted">${esc(m.key)}</span></td><td>${esc(m.value)}<div class="muted">${esc(m.kind)} · ${esc((m.event_time||'').slice(0,10))}</div></td><td class="muted">${esc(m.quote||'（人工编辑）')}<div>${m.status==='active'?`<button class="ghost" style="padding:2px 7px" onclick="withdraw('${esc(m.id)}')">停用</button> <button class="ghost" style="padding:2px 7px" onclick="editMem('${esc(m.id)}')">编辑</button>`:''}</div></td></tr>`).join('')+'</table>'):'<div class="muted">暂无记忆。</div>';
+}
+async function withdraw(id){await api('/api/memories/'+id+'/withdraw','POST',{});await loadState();}
+async function editMem(id){const v=prompt('输入修订后的内容：');if(!v)return;await api('/api/memories/'+id+'/edit','POST',{value:v});await loadState();}
+async function temporalQuery(){
+  const body={key:$('tqKey').value.trim(),scope:$('tqScope').value.trim(),
+    effective_at:$('tqEff').value,known_at:$('tqKnown').value,
+    question:'这项安排每天读多久？'};
+  const d=await api('/api/temporal/query','POST',body);
+  const r=d.resolve, c=d.compare_order;
+  $('temporalResult').innerHTML=`<div class="item"><div class="head"><b>双日期查询结果</b><span class="badge ${r.status==='known'?'ok':'warn'}">${esc(r.status)}</span></div><div class="value">${esc(r.value==null?'缺少依据':r.value)}</div><div class="quote">生效 ${esc(r.effective_at)} · 信息截止 ${esc(r.known_at)} · 场合 ${esc(r.events.map(e=>e.scope).join(' → ')||'无')}</div><div class="quote">最近生效：${esc(c.by_effective==null?'无':c.by_effective)}（${esc(c.by_effective_id)}）｜最近收到：${esc(c.by_received==null?'无':c.by_received)}（${esc(c.by_received_id)}）</div><div class="quote">隔离后的本轮输入：历史 ${d.snapshot.history.length} 条，记忆 ${d.snapshot.memories.length} 条</div></div>`;
+}
+function renderTimeline(){
+  const es=STATE.temporal_events;
+  $('temporalTimeline').innerHTML=es.length?('<table><tr><th>事件</th><th>生效 valid_from</th><th>收到 received_on</th><th>范围 / 操作</th><th>原话</th></tr>'+es.map(e=>`<tr><td>${esc(e.key)}</td><td>${esc(e.valid_from)}</td><td>${esc(e.received_on)}</td><td>${esc(e.scope)} · ${esc(e.operation)} ${esc(e.value)}</td><td class="muted">${esc(e.quote)}</td></tr>`).join('')+'</table>'):'<div class="muted">载入构造示例后可查看时间事件。</div>';
+}
+async function compareModes(){
+  if(!CUR){$('chatHint').textContent='请先选择会话。';return;}
+  const req=$('compareRequired').value.split(/[,，]/).map(s=>s.trim()).filter(Boolean);
+  const d=await api('/api/compare','POST',{session_id:CUR,
+    text:$('compareText').value||'我计划每天读多久？',required:req});
+  const rows=Object.keys(d.evidence).map(k=>`<tr><td>${esc(k)}</td><td>${d.evidence_recall[k]==null?'—':d.evidence_recall[k].toFixed(2)}</td><td>${esc(d.evidence[k].join('、')||'无')}</td><td>${esc((d.packed[k]||[]).length)} 项</td></tr>`).join('');
+  $('compareResult').innerHTML=`<div class="muted">只读快照 ${esc(d.snapshot.sha256.slice(0,12))}；必备依据：${esc(d.required.join('、')||'无')}。</div><table><tr><th>输入方式</th><th>证据召回 R_e</th><th>命中依据</th><th>装入条目</th></tr>${rows}</table>`;
+}
+function renderRuns(){
+  $('runSel').innerHTML=STATE.runs.length?STATE.runs.map(r=>`<option value="${esc(r.id)}">${esc(r.created.slice(0,19))} · ${esc(r.kind)} · ${esc(r.status)}</option>`).join(''):'<option>暂无运行记录</option>';
+}
+async function showRun(id){if(!id||id==='暂无运行记录')return;try{const r=await api('/api/runs/'+id);$('runPre').textContent=jshow({id:r.id,status:r.status,usage:r.usage,question:r.data&&r.data.question,memories:(r.data&&r.data.snapshot&&r.data.snapshot.memories)||[],calls:(r.calls||[]).map(c=>({label:c.label,status:c.status,usage:c.response&&c.response.usage}))});}catch(e){$('runPre').textContent=e.message;}}
+function renderExpTabs(){
+  const ids=['5-1','5-2','5-3','5-4','5-5','5-6'];
+  $('expTabs').innerHTML=ids.map(k=>`<span class="tab ${CUREXP===k?'active':''}" onclick="runExp('${k}')">实验 ${k}</span>`).join('');
+}
+let CUREXP=null;
+async function runExp(k){
+  CUREXP=k;renderExpTabs();
+  $('expResult').innerHTML='运行中…';
+  const d=await api('/api/experiment/'+k);
+  const checks=d.checks.map(c=>`<tr><td class="${c.ok?'ok':'fail'}">${c.ok?'通过':'未通过'}</td><td>${esc(c.name)}</td><td class="muted">${esc(c.detail)}</td></tr>`).join('');
+  $('expResult').innerHTML=`<div class="row"><b>实验 ${esc(d.id)} · ${esc(d.title)}</b><span class="badge ${d.passed?'ok':'warn'}">${d.checks.filter(c=>c.ok).length}/${d.checks.length} 通过</span></div><table><tr><th>结果</th><th>核验项</th><th>说明</th></tr>${checks}</table><details><summary class="muted">查看结构化输出</summary><pre>${esc(jshow(d))}</pre></details>`;
+}
+async function exportData(){location.href='/api/export';}
+loadState();
+</script>
+</body>
+</html>
