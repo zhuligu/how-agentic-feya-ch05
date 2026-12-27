@@ -1,0 +1,7 @@
+# 密钥与本地运行产物
+.env
+workspace/*.sqlite
+runs/
+__pycache__/
+*.pyc
+test_report.html
