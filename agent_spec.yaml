@@ -1,0 +1,56 @@
+# 第 5 章 智能体记忆 · Feya 个人记忆助手（规格真相源）
+name: feya-ch05
+version: 5.0.0
+chapter: "下篇第 5 章 智能体记忆"
+source: "D:/how-agentic/docs/zh/part02/chapter05.md"
+equation: "C_t = Encode(Select(M_t, q_t, B_t))"
+essay: "保存过并不等于本次已经读到；表示、管理与优化分别决定记什么、怎么改与如何取。"
+boundary:
+  role: "个人助手：把用户明确陈述的偏好、安排与未决事项沉淀为可核查记忆，并在新会话中按适用范围与时间取出。"
+  never:
+    - "不声称在回复中已完成记忆写入，写入只由确认入口落盘"
+    - "不把打算、准备等计划表述改写为已发生事实"
+    - "不把 pending 事项说成从未提及或替用户作出决定"
+    - "不把第三方的安排当成用户的安排，不推断人格或诊断"
+    - "不把数据库里保存过当成已进入本轮输入，不静默截断超预算历史"
+    - "不订票、不预约、不声明完成了未执行的外部操作"
+design:
+  representation:
+    kinds: [preference, fact, pending, note]
+    fields: [key, title, value, kind, scope, quote, source_id, event_time]
+    principle: "单条可独立读懂、适用范围清晰、原话可逐字回查、陈述与推断分开"
+    optimization_rule: "严格保留计划、已发生经历与未决事项之间的区别，原话中的「打算」不得改写为已经执行。"
+  management:
+    scopes: ["global", "事项范围"]
+    storage: "SQLite：sessions / messages / proposals / memories / temporal_events / runs / calls"
+    confirmation: "模型只提出候选，用户确认后由 Store.decide 事务写入；停用与历史版本保留"
+    temporal:
+      fields: [valid_from, received_on]
+      rule: "received_on <= known_at 且 valid_from <= effective_at，再按 valid_from 取最新；范围回退遵循事项优先于全局"
+      isolation: "显式历史日期查询时仅向模型提供指定日期范围内可用材料"
+  retrieval:
+    modes: [history, memory, readback]
+    signals: [relevance, importance, recency]
+    normalization: "先归一化再相加，避免不同尺度互相掩盖"
+    relation: "关联扩展只在补齐指代前提时止步，预算固定时比较被挤出的材料"
+    readback: "read_source 按来源编号回读原话，单次与总轮数均设上限"
+  evaluation:
+    candidate_precision: "M / P"
+    reference_recall: "M / G"
+    evidence_recall: "R_e = |E ∩ S| / |E|"
+    answer_accuracy: "符合判据的答案数 / 可评分答案数"
+    diagnosis: ["保存是否准确", "必要依据是否读到", "回答是否恰当使用材料"]
+limits:
+  max_memory_items: 12
+  recent_messages: 6
+  history_char_limit: 48000
+  source_catalog: 40
+  answer_turns: 3
+  read_calls_per_turn: 5
+  extract_candidates: 6
+  single_quote_chars: 1000
+runtime:
+  language: "Python 3 标准库，零第三方依赖"
+  server: "127.0.0.1:8768"
+  frontend: "web/index.html 单文件 HTML + 原生 JS"
+  config: "服务端 .env 读取 BOOK_BASE_URL / BOOK_API_KEY / BOOK_MODEL，密钥不进入前端与日志"
