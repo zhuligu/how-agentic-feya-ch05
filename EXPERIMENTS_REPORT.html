@@ -1,0 +1,64 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>第 5 章智能体记忆 · 29 项实验结果报告</title><style>
+body{margin:0;padding:28px 16px;background:#f4f7fb;color:#1f2329;
+font:15px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:1080px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:30px 36px}
+h1{font-size:24px;color:#1e3a8a;margin:0 0 14px;border-bottom:3px solid #1d4ed8;padding-bottom:10px}
+h2{font-size:19px;color:#1e3a8a;margin:30px 0 12px;border-left:4px solid #1d4ed8;padding-left:10px}
+h3{font-size:16px;color:#1d4ed8;margin:22px 0 8px}
+p{margin:0 0 13px;text-align:justify}ul{padding-left:22px}li{margin-bottom:6px}
+table{border-collapse:collapse;width:100%;margin:10px 0 18px;font-size:13.5px}
+th,td{border:1px solid #e2e8f0;padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#eff6ff;color:#1e3a8a;font-weight:600;white-space:nowrap}
+tr:nth-child(even) td{background:#fafcff}
+code{background:#f1f5f9;border:1px solid #e2e8f0;border-radius:4px;padding:1px 5px;font:12.5px Consolas,monospace}
+pre{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;overflow:auto;font:13px/1.6 Consolas,monospace}
+blockquote{margin:12px 0;padding:8px 14px;background:#fffbeb;border-left:3px solid #f59e0b;color:#78350f}
+strong{color:#1e3a8a}
+</style></head><body><main>
+<h1>第 5 章智能体记忆 · 29 项实验结果报告</h1>
+<p>复现对象：Datawhale《How-Agentic：从零开始设计智能体》下篇第 5 章「智能体记忆」，项目 <code>feya-ch05/</code>。本报告汇总 6 项本地对照实验（<code>5-1</code> ~ <code>5-6</code>）共 <strong>29 项核验</strong>，全部通过（29/29），均不调用远端模型；涉及真实模型的跨会话验证单独列在文末边界说明中，不与本报告的结论混用。</p>
+<p>原始数据：<code>runs/experiments_raw.json</code>。复现命令：<code>python main.py --experiment all</code>。</p>
+<h2>一、总览</h2>
+<table><thead><tr><th>实验</th><th>主题</th><th>核验项</th><th>关键结论</th><th>适用范围</th></tr></thead><tbody><tr><td>5-1</td><td>历史重放与选择性读取</td><td>4/4</td><td>同预算 160 字符下，<code>recent</code> 与 <code>bm25</code> 的证据召回率同为 0.33，但漏检集合不同；预算扩到 260 字符才覆盖全部必需来源</td><td>构造的 McGee's 酒吧 12 条对话</td></tr><tr><td>5-2</td><td>为 Feya 实现时间记忆</td><td>6/6</td><td>生效日期与获知日期双过滤；6/20 按最近生效取 25 分钟，按最近收到会错取 12 分钟；撤销后回退全局 20 分钟</td><td>5 条构造时间事件</td></tr><tr><td>5-3</td><td>关联是否帮助补齐证据</td><td>4/4</td><td>同一 80 字符预算下，正确关联补入 <code>j01</code>（Python / C++），错误连接则挤掉 <code>j01</code> 只留否定</td><td>构造的 James 语言 4 条对话</td></tr><tr><td>5-4</td><td>摘要与原始记录能否互补</td><td>4/4</td><td>摘要漏掉「淡啤酒」，按来源编号回读 <code>m04</code> 补齐；范围外编号明确拒绝</td><td>摘要 + 原话回读</td></tr><tr><td>5-5</td><td>训练记忆整理模型（规则前后对照）</td><td>6/6</td><td>增加一条计划语义规则后，候选精确率与参考召回率均为 1.0，3 条泛化样例同样通过</td><td>确定性整理器前后对照，不等同训练模型权重</td></tr><tr><td>5-6</td><td>为 Feya 增加一项记忆能力</td><td>5/5</td><td>取消确认不写库、确认写入带计划语义、临时安排生效期内取 10 分钟、到期恢复 20 分钟、信息残缺保留 <code>pending</code></td><td>临时安排与用户画像扩展</td></tr><tr><td><strong>合计</strong></td><td><strong>6 项实验</strong></td><td><strong>29/29</strong></td><td>—</td><td>—</td></tr></tbody></table>
+<h2>二、逐项结果与核验明细</h2>
+<h3>实验 5-1 · 历史重放与选择性读取（4/4）</h3>
+<p><strong>问题</strong>：过去说过的话，是否真正进入了当前输入？构造 12 条消息，问题为「McGee's 酒吧供应哪些啤酒？」，必需来源为 <code>m01</code>（IPA）、<code>m03</code>（Stout / Lager）、<code>m04</code>（「当然，也有淡啤酒」）。按酒吧名检索时，<code>m04</code> 字面不含酒吧名。</p>
+<table><thead><tr><th>#</th><th>核验项</th><th>结果</th><th>实测说明</th></tr></thead><tbody><tr><td>1</td><td>两种读法输入上限相同</td><td>通过</td><td>预算 160 字符，两种读法均未超上限</td></tr><tr><td>2</td><td>按酒吧名 BM25 漏掉「当然，也有淡啤酒」</td><td>通过</td><td><code>m04</code> 字面没有酒吧名，挤不进前列</td></tr><tr><td>3</td><td>近期窗口与 BM25 的漏检不同</td><td>通过</td><td><code>recent</code> 漏 <code>m01,m03</code>；<code>bm25</code> 漏 <code>m03,m04</code></td></tr><tr><td>4</td><td>扩大预算到 260 可覆盖全部必需来源</td><td>通过</td><td>覆盖全部，但输入成本从 160 增到 260 字符</td></tr></tbody></table>
+<p><strong>关键数值</strong>：预算 160 字符时，<code>recent</code> 装入 <code>m12,m11,m10,m09,m08,m07,m06,m04</code>（160 字符，命中 <code>m04</code>，<code>R_e = 0.33</code>）；<code>bm25</code> 装入 <code>m01,m07,m12,m11,m10,m09,m08</code>（155 字符，命中 <code>m01</code>，<code>R_e = 0.33</code>）。预算 260 字符时两者 <code>R_e = 1.0</code>。</p>
+<p><strong>结论</strong>：两种读取策略都会漏，漏的还不是同一句。保存过与读进输入是两件事；提高预算可以补上，代价是输入同步膨胀。</p>
+<h3>实验 5-2 · 为 Feya 实现时间记忆（6/6）</h3>
+<p><strong>问题</strong>：要求发生变化后，如何区分现在与过去？构造 5 条时间事件，均围绕 <code>daily_reading_minutes</code>：全局 <code>general</code>（生效 6/1，收到 6/1，20 分钟）；事项 <code>initial</code>（6/5，10 分钟）、<code>new</code>（生效 6/18，收到 6/16，25 分钟）、<code>late</code>（生效 6/10，收到 6/19，12 分钟）、<code>release</code>（生效 6/25，收到 6/24，撤销专属安排）。</p>
+<table><thead><tr><th>#</th><th>核验项</th><th>结果</th><th>实测说明</th></tr></thead><tbody><tr><td>1</td><td>6 月 20 日按最近生效取 25 分钟</td><td>通过</td><td>已知 6/18 生效的新安排</td></tr><tr><td>2</td><td>同一天按最近收到会错取 12 分钟</td><td>通过</td><td>6/19 迟到补录描述的是 6/10 的变化</td></tr><tr><td>3</td><td>现在回看 6 月 12 日取 12 分钟</td><td>通过</td><td>补录已收到且生效日更早</td></tr><tr><td>4</td><td>6 月 12 日当时只知道 10 分钟</td><td>通过</td><td>迟到消息尚未到达</td></tr><tr><td>5</td><td>6 月 25 日撤销后回退全局 20 分钟</td><td>通过</td><td>专属 <code>release</code> 回退全局</td></tr><tr><td>6</td><td>历史日期查询隔离后来的聊天记录</td><td>通过</td><td>本轮输入仅含 6/12 当时可用的来源，迟到补录未进入</td></tr></tbody></table>
+<p><strong>关键对照</strong>：<code>effective_at=2026-06-20, known_at=2026-06-20</code> 时，<code>resolve</code> 得 25，<code>compare_order</code> 的「最近生效」=25、「最近收到」=12；<code>effective_at=2026-06-12, known_at=2026-06-12</code> 时只得到 10，且快照历史仅 1 条、不含 6/19 的迟到来源。</p>
+<p><strong>结论</strong>：需要同时约束「事实何时生效」和「系统何时知道」，再按生效日期取最新；显式历史查询还应隔离后来消息，避免污染当时判断。</p>
+<h3>实验 5-3 · 关联是否帮助补齐证据（4/4）</h3>
+<p><strong>问题</strong>：检出一句话后，是否仍缺支撑上下文的相关证据？构造 4 条 James 对话，直接命中 <code>j02</code>「我没有用过其他编程语言」，其前提在 <code>j01</code>（Python / C++），<code>j04</code> 是无关爬山消息。预算固定 80 字符。</p>
+<table><thead><tr><th>#</th><th>核验项</th><th>结果</th><th>实测说明</th></tr></thead><tbody><tr><td>1</td><td>直接检出 j02 留下「没有用过其他」</td><td>通过</td><td>孤立句缺少「其他」所指的语言前提</td></tr><tr><td>2</td><td>正确关联补入 j01 的 Python 与 C++</td><td>通过</td><td>同一预算 80 字符</td></tr><tr><td>3</td><td>错误连接挤掉 j01 只留否定</td><td>通过</td><td>盲目扩展会占用输入空间</td></tr><tr><td>4</td><td>关联扩展不超预算</td><td>通过</td><td>固定预算下逐条比较</td></tr></tbody></table>
+<p><strong>关键数值</strong>：直接读取装入 <code>j02</code>（20 字符）；正确关联装入 <code>j02+j01</code>（59 字符），挤出 <code>j04</code>；错误连接装入 <code>j02+j04</code>（43 字符），把 <code>j01</code> 挤出。三者都在 80 字符预算内。</p>
+<p><strong>结论</strong>：关联扩展能把指代前提补齐，但连接质量直接决定成败；错误连接比不扩展更有害，因为它会占用固定预算挤出正确证据。</p>
+<h3>实验 5-4 · 摘要与原始记录能否互补（4/4）</h3>
+<p><strong>问题</strong>：整理后的记忆漏掉细节时，如何按需补读依据？摘要为「McGee's 酒吧：用户点过 IPA，也提到 Stout 和 Lager；周五晚七点前到不必等位。」，缺少 <code>m04</code>「顺便补一句，当然，也有淡啤酒。」</p>
+<table><thead><tr><th>#</th><th>核验项</th><th>结果</th><th>实测说明</th></tr></thead><tbody><tr><td>1</td><td>摘要没有保留淡啤酒</td><td>通过</td><td>摘要只记 IPA / Stout / Lager</td></tr><tr><td>2</td><td>按来源编号回读补入 m04</td><td>通过</td><td>「顺便补一句，当然，也有淡啤酒。」</td></tr><tr><td>3</td><td>范围外编号拒绝编造内容</td><td>通过</td><td>来源不在当前可读范围内</td></tr><tr><td>4</td><td>回读长度设上限</td><td>通过</td><td>单次回读最多 2000 字符</td></tr></tbody></table>
+<p><strong>结论</strong>：摘要提供压缩后的主线，原文回读负责补细节；回读必须受范围与长度双重约束，否则会引入越界信息。</p>
+<h3>实验 5-5 · 训练记忆整理模型（规则前后对照，6/6）</h3>
+<p><strong>问题</strong>：如何通过修改提取规范稳定处理补充、改口与未决事项？本实验以确定性整理器加载/关闭一条优化规则作前后对照，复现教材第 5.4.1 节的对照思路，<strong>并未训练模型权重</strong>。新增规则为「区分计划、尚未决定的事项与已经发生的事情。原话说『打算』或『准备』时，在整理后的内容中保留这一含义，不改写成已经执行。」</p>
+<table><thead><tr><th>#</th><th>核验项</th><th>结果</th><th>实测说明</th></tr></thead><tbody><tr><td>1</td><td>修改前把「打算」误写成既成事实</td><td>通过</td><td>候选值「用户已经每天读书二十分钟」</td></tr><tr><td>2</td><td>修改后保留「计划」语义</td><td>通过</td><td>候选值「计划每天读书二十分钟」</td></tr><tr><td>3</td><td>单次已发生经历识别为 fact</td><td>通过</td><td>「已陈述经历：我昨天读了二十分钟书」</td></tr><tr><td>4</td><td>未决事项识别为 pending</td><td>通过</td><td>「尚未决定：是否参加周末读书会还没决定」</td></tr><tr><td>5</td><td>候选精确率与参考召回率均为 1.0</td><td>通过</td><td>3 条标准句全部命中，无多余候选</td></tr><tr><td>6</td><td>换到散步场景仍通过泛化复查</td><td>通过</td><td>3 条未见过的说法（准备散步 / 昨天散步 / 徒步未决定）</td></tr></tbody></table>
+<p><strong>结论</strong>：针对一类具体失误补一条提取规则，能同时守住计划、已发生与未决三者的语义区别，并在换场景后保持有效；这也是「针对重复失误修订规则」而非「逐条改记忆」的优化路径。</p>
+<h3>实验 5-6 · 为 Feya 增加一项记忆能力（5/5）</h3>
+<p><strong>问题</strong>：把临时安排、到期恢复与信息残缺组合起来，扩展是否守住确认与时间边界？</p>
+<table><thead><tr><th>#</th><th>核验项</th><th>结果</th><th>实测说明</th></tr></thead><tbody><tr><td>1</td><td>取消确认不写入正式记忆</td><td>通过</td><td>候选状态记为 <code>rejected</code>，正式记忆为 0</td></tr><tr><td>2</td><td>确认后写入 20 分钟计划</td><td>通过</td><td>「计划每天读书二十分钟」，保留计划语义与范围</td></tr><tr><td>3</td><td>临时安排生效期内取 10 分钟</td><td>通过</td><td>6 月 10 日</td></tr><tr><td>4</td><td>到期后恢复 20 分钟</td><td>通过</td><td>6 月 16 日</td></tr><tr><td>5</td><td>信息残缺时保留待确认状态</td><td>通过</td><td>「这周改成十分钟，下周还没决定」中保留 <code>pending</code>，未替用户决定下周安排</td></tr></tbody></table>
+<p><strong>结论</strong>：新增能力复用确认入口与时间记忆组件即可闭环；取消确认不落盘、临时安排有生效边界、残缺信息保持 <code>pending</code>，三项都需要在代码层落实而非依赖提示词。</p>
+<h2>三、横向结论</h2>
+<p>按教材的三层诊断口径看，29 项核验分别覆盖：</p>
+<ul><li><strong>保存是否准确</strong>（5-5、5-6）：候选精确率与参考召回率 1.0，计划语义与 <code>pending</code> 状态得到保留，未确认候选零写入。</li><li><strong>必要依据是否读到</strong>（5-1、5-2、5-3、5-4）：同一预算下不同读取策略的漏检不同；双日期过滤与来源隔离决定「当时能知道什么」；关联质量决定前提能否补入；摘要漏细节时由原文回读补齐。证据召回率 <code>R_e = |E ∩ S| / |E|</code> 是比「有没有生成回答」更可核查的指标。</li><li><strong>回答是否恰当使用材料</strong>（5-2、5-4、5-6）：范围外来源拒绝编造、撤销后回退一般偏好、信息残缺保持待确认，均由程序侧的确定性规则保证。</li></ul>
+<p>六项实验共同验证一条主线：<strong>记忆可靠不等于记得多，而在于存得有依据、改得有版本、取得有边界，并且每一环都能回读到原文。</strong></p>
+<h2>四、复现方式与边界说明</h2>
+<pre>python main.py --experiment all          # 6 项实验，29 项核验
+python main.py --experiment 5-2          # 单项运行
+python main.py --practice reading        # 单独查看 5-1 输入对照
+python main.py --selftest                # 39 项单元测试 + 7 项静态扫描</pre>
+<p>边界说明：</p>
+<p>1. 实验材料均为按章内描述构造的小规模对话与事件，用于验证机制，不代表真实用户长期数据上的效果，也不构成生产级检索或训练结论。 2. 实验 5-5 是确定性整理器的规则前后对照，不加载也不训练 Sentence Transformers / LoRA 等模型权重；教材中完整训练流程属于独立 GPU 环境实验。 3. 真实模型（deepseek-flash）的跨会话与双日期问答已另行验证：通用偏好命中「回答尽量简短，先说重点」，6/12 回看答 12 分钟并引用补录原话、6/12 当时答 10 分钟；同时观察到模型可能把「我准备每天散步十五分钟」误标为 <code>pending</code>，这正是 5-5 与人工确认入口要守的边界，相关实测不并入本报告的 29 项统计。</p>
+</main></body></html>
