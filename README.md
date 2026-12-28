@@ -47,4 +47,4 @@ python main.py --selftest            # 39 项单元测试 + 7 项静态扫描
 
 不声称在回复中已完成记忆写入，写入只由用户确认入口落盘；不把「打算」「准备」改写成已发生事实；不把 `pending` 说成从未提及或替用户作决定；不把第三方安排当成用户安排，不推断人格或诊断；不把数据库里保存过当成已进入本轮输入，完整历史超 48,000 字符时拒绝比较而非静默截断；时间事件字段须在日期入口更新，不能绕过；不订票、不预约、不声明完成未执行的外部操作。模型整理候选受提示与规则约束，仍可能出现语义偏差（例如把「准备」误标为 `pending`），因此人工确认是必需环节。
 
-Web 界面说明与操作指南见 [WEB_GUIDE.md](WEB_GUIDE.md)（另有 [HTML 版](WEB_GUIDE.html) 便于预览）。规格真相源见 `agent_spec.yaml`。
+Python 后端代码详解见 [CODE_GUIDE.md](CODE_GUIDE.md)（按教材第 5 章脉络逐模块拆解，不含前端）。Web 界面说明与操作指南见 [WEB_GUIDE.md](WEB_GUIDE.md)（另有 [HTML 版](WEB_GUIDE.html) 便于预览）。规格真相源见 `agent_spec.yaml`。
